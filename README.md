@@ -195,13 +195,6 @@ check, so cron monitoring can also detect failures independently of Gotify.
 Optional `ES_USER` and `ES_PASSWORD` variables enable Elasticsearch basic
 authentication. `CHECK_DATE` can override the date during testing.
 
-## Security notes
-
-Keep Gotify tokens, real hosts, client names and addresses, domain policies,
-internal DNS suffixes, local filesystem paths, raw DNS logs, and Elasticsearch
-credentials out of Git. A public repository also exposes its entire Git history,
-so copying a clean working tree is not enough if a secret was ever committed.
-
 ## License
 
 This project is distributed under the [GNU General Public License v3.0](LICENSE).
