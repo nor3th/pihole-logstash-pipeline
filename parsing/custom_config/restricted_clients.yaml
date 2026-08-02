@@ -1,0 +1,3 @@
+# Replace these documentation-only addresses with client IPs from your network.
+"192.0.2.10": "true"
+"2001:db8::10": "true"

@@ -1,0 +1,37 @@
+# Note that every rule can have its own Elasticsearch host
+es_host: ${ES_HOST}
+
+# The Elasticsearch port
+es_port: 9200
+
+rules_folder: /opt/elastalert/rules
+run_every:
+  minutes: 1
+
+buffer_time:
+  minutes: 15
+
+writeback_index: elastalert_status
+writeback_alias: elastalert_alerts
+
+# Scroll timeout for search queries
+scroll: 60m
+
+# Scroll keepalive for cleanup
+scroll_keepalive: 60m
+
+# If an alert fails for some reason, ElastAlert will retry
+# sending the alert until this time period has elapsed
+alert_time_limit:
+  days: 2
+
+# Elasticsearch auto-invalidates a scroll context once its last page is
+# consumed, so ElastAlert's cleanup call for it correctly gets a 404 -
+# harmless, but noisy. Raise the elasticsearch client logger above WARNING
+# to silence just that message; everything else keeps its default level.
+logging:
+  version: 1
+  disable_existing_loggers: false
+  loggers:
+    elasticsearch:
+      level: ERROR

@@ -1,0 +1,17 @@
+services:
+  elastalert:
+    image: jertel/elastalert2:${ELASTALERT_VERSION:-latest}
+    environment:
+      - GOTIFY_URL=${GOTIFY_URL}
+      - GOTIFY_TOKEN=${GOTIFY_TOKEN}
+      - ES_HOST=${ES_HOST:-elasticsearch}
+    volumes:
+      - './config.yaml:/opt/elastalert/config.yaml'
+      - './rules:/opt/elastalert/rules'
+    restart: unless-stopped
+    networks:
+      - pipeline
+
+networks:
+  pipeline:
+    name: "${PIPELINE_NETWORK:-pihole-pipeline}"

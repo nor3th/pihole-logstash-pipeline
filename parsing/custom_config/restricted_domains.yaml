@@ -1,0 +1,3 @@
+# Regex patterns allowed for clients listed in restricted_clients.yaml.
+"(^|\\.)example\\.com$": "true"
+"(^|\\.)example\\.org$": "true"

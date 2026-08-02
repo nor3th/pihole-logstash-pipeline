@@ -1,0 +1,28 @@
+name: "Pi-hole Parsing Errors"
+type: metric_aggregation
+index: error-*
+
+# Only actually run the query once a day, at 06:00, instead of every
+# run_every tick. This is the cron mechanism ElastAlert 2 supports at
+# the rule level (run_every itself does not support cron syntax).
+limit_execution: "0 6 * * *"
+
+# metric_aggregation uses buffer_time as its calculation window, so
+# override it here to cover the preceding 24 hours.
+buffer_time:
+  hours: 24
+
+# There's no "count" metric_agg_type; value_count on a field every
+# document has (@timestamp) gives an equivalent document count.
+metric_agg_key: "@timestamp"
+metric_agg_type: value_count
+max_threshold: 0
+
+alert:
+  - post2
+
+http_post2_url: "http://${GOTIFY_URL}/message?token=${GOTIFY_TOKEN}"
+http_post2_payload:
+  title: "Pi-hole Parsing Errors Detected"
+  message: "Found {{ metric_agg_value }} Pi-hole parsing error(s) in the last 24 hours. Investigation needed."
+  priority: 5

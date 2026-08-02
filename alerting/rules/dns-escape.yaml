@@ -1,0 +1,28 @@
+name: "Restricted Client DNS Escape"
+type: any
+index: pihole-202*
+
+filter:
+  - bool:
+      must:
+        - term:
+            tags: "restricted_source_host"
+        - term:
+            dns.is_whitelisted: false
+
+aggregation:
+  minutes: 1
+
+alert:
+  - post2
+
+# @ can't start a Jinja identifier, so {{@timestamp}} is a template
+# syntax error. jinja_root_name re-exposes the whole match under a
+# plain name so the field is reachable via bracket notation instead.
+jinja_root_name: match
+
+http_post2_url: "http://${GOTIFY_URL}/message?token=${GOTIFY_TOKEN}"
+http_post2_payload:
+  title: 'Restricted client DNS alert'
+  message: "{{ match['@timestamp'] }} {{ match['source.ip'] }} requested domain {{ match['destination.domain'] }}"
+  priority: 50

@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.sample
+**/parse_errors/*
+!**/parse_errors/.keep
+parsing/reparse/*
+!parsing/reparse/.keep
+staging/

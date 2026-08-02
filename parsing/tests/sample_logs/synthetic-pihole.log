@@ -1,0 +1,8 @@
+Jan 15 12:00:00 dnsmasq[100]: query[A] www.example.com from 192.0.2.10
+Jan 15 12:00:00 dnsmasq[100]: forwarded www.example.com to 203.0.113.53
+Jan 15 12:00:00 dnsmasq[100]: reply www.example.com is 203.0.113.20
+Jan 15 12:00:01 dnsmasq[100]: query[AAAA] api.example.org from 2001:db8::10
+Jan 15 12:00:01 dnsmasq[100]: cached api.example.org is 2001:db8::20
+Jan 15 12:00:02 dnsmasq[100]: query[PTR] 20.113.0.203.in-addr.arpa from 192.0.2.10
+Jan 15 12:00:02 dnsmasq[100]: reply 20.113.0.203.in-addr.arpa is host.example.com
+Jan 15 12:00:03 dnsmasq[100]: gravity blocked.example is 0.0.0.0

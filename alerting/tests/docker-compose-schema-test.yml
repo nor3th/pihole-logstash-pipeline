@@ -1,0 +1,25 @@
+# Test ElastAlert Configuration Syntax
+# Usage: docker-compose -f tests/docker-compose-test.yml up
+#
+# This runs elastalert-test-rule with --schema-only on each rule file separately.
+# Each rule is tested in its own container for clear isolation.
+#
+# Note: Run from repository root. Volumes are mounted relative to CWD.
+# Exit code 0 = all rules valid, non-zero = errors found
+
+services:
+  test-dns_escape:
+    image: jertel/elastalert2:${ELASTALERT_VERSION:-latest}
+    entrypoint: ["elastalert-test-rule"]
+    command: --schema-only --config /opt/elastalert/config.yaml /opt/elastalert/rules/dns-escape.yaml
+    volumes:
+      - './../config.yaml:/opt/elastalert/config.yaml'
+      - './../rules:/opt/elastalert/rules'
+
+  test-elastalert_error_index:
+    image: jertel/elastalert2:${ELASTALERT_VERSION:-latest}
+    entrypoint: ["elastalert-test-rule"]
+    command: --schema-only --config /opt/elastalert/config.yaml /opt/elastalert/rules/elastalert-error-index.yaml
+    volumes:
+      - './../config.yaml:/opt/elastalert/config.yaml'
+      - './../rules:/opt/elastalert/rules'

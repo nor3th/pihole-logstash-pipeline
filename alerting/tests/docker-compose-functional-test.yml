@@ -1,0 +1,33 @@
+# Functional Test ElastAlert Configuration
+# Usage: docker-compose -f tests/docker-compose-functional-test.yml up
+#
+# This runs elastalert-test-rule WITHOUT --schema-only to test rules against
+# a real Elasticsearch instance. Requires Elasticsearch to be running.
+#
+# Note: Run from repository root. Volumes are mounted relative to CWD.
+# Exit code 0 = all rules pass functional tests, non-zero = errors found
+
+services:
+  test-dns_escape:
+    image: jertel/elastalert2:${ELASTALERT_VERSION:-latest}
+    entrypoint: ["elastalert-test-rule"]
+    command: --config /opt/elastalert/config.yaml /opt/elastalert/rules/dns-escape.yaml --count-only
+    volumes:
+      - './../config.yaml:/opt/elastalert/config.yaml'
+      - './../rules:/opt/elastalert/rules'
+    networks:
+      - pipeline
+
+  test-elastalert_error_index:
+    image: jertel/elastalert2:${ELASTALERT_VERSION:-latest}
+    entrypoint: ["elastalert-test-rule"]
+    command: --config /opt/elastalert/config.yaml /opt/elastalert/rules/elastalert-error-index.yaml --count-only
+    volumes:
+      - './../config.yaml:/opt/elastalert/config.yaml'
+      - './../rules:/opt/elastalert/rules'
+    networks:
+      - pipeline
+
+networks:
+  pipeline:
+    name: "${PIPELINE_NETWORK:-pihole-pipeline}"

@@ -1,0 +1,27 @@
+# Functional Test for Logstash Pipeline
+# Usage: docker compose -f tests/docker-compose-functional-test.yml up
+#
+# This runs Logstash with a test pipeline that reads sample_logs/ (read mode -
+# exits automatically once every file is fully read) to verify that all log
+# patterns parse correctly and don't just match but capture empty fields.
+#
+# Output: Silent if all logs parse successfully.
+#        Parse failures / empty-field bugs are written to ./parse_errors/ on the host.
+# Container exits with code 0 if successful.
+
+services:
+  logstash-functional-test:
+    image: docker.elastic.co/logstash/logstash:${LOG_VERSION:-latest}
+    command: logstash -f /usr/share/logstash/pipeline/test-pipeline.conf
+    volumes:
+      - ../logstash.yml:/usr/share/logstash/config/logstash.yml
+      - ./pipeline:/usr/share/logstash/pipeline
+      - ../patterns:/usr/share/logstash/patterns
+      - ../custom_config:/usr/share/logstash/custom_config
+      - ./sample_logs:/usr/share/logstash/sample_logs
+      - ../templates:/usr/share/logstash/templates
+      - ./parse_errors:/usr/share/logstash/parse_errors
+    environment:
+      - LS_JAVA_OPTS=-Xms512m -Xmx512m
+      - xpack.license.self_generated.type=basic
+      - xpack.security.enabled=false

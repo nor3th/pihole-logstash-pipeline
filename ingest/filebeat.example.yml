@@ -1,0 +1,13 @@
+filebeat.inputs:
+  - type: filestream
+    id: pihole-dns
+    enabled: true
+    paths:
+      - /var/log/pihole/pihole.log
+    fields_under_root: true
+    fields:
+      type: pihole
+
+output.logstash:
+  hosts:
+    - "logstash.example.net:5044"

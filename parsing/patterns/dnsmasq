@@ -1,0 +1,189 @@
+# Custom Grok Patterns for dnsmasq/Pi-hole DNS logs
+# These patterns reduce redundancy and improve maintainability
+
+# =============================================================================
+# BASE PATTERNS
+# =============================================================================
+
+# Base prefix for all dnsmasq log entries
+PIHOLE_PREFIX %{SYSLOGTIMESTAMP:logdate} dnsmasq\[%{INT:process.pid}\]\:
+
+# IP version agnostic (IPv4 or IPv6)
+IPORV6 (?:%{IP}|%{IPV6})
+
+# Domain/query-name field. Uses DATA (not HOSTNAME) because real-world dnsmasq
+# logs contain names HOSTNAME rejects: underscore-labels (_dns-sd._udp, SRV/TXT
+# records like _http._tcp.example.com), CIDR literals (185.223.22.0/24) used
+# for ipset/nftset blocklist lookups, and even embedded spaces (ASN lookup
+# names like "as34011 8972.asn.cymru.com"). Only safe when a literal
+# (" is ", " to ", " from ") follows it in the pattern — DATA is lazy (.*?),
+# so if it's the last token with nothing after it, it matches an empty
+# string instead of "the rest of the line". Trailing captures must use
+# PIHOLE_DOMAIN_TAIL (GREEDYDATA) instead.
+PIHOLE_DOMAIN %{DATA}
+PIHOLE_DOMAIN_TAIL %{GREEDYDATA}
+
+# =============================================================================
+# ACTION PATTERNS - Query
+# =============================================================================
+
+# Standard DNS queries: query[A|AAAA|HTTPS|PTR|SRV|SOA|TXT|SVCB] domain from IP
+PIHOLE_QUERY %{PIHOLE_PREFIX} query\[%{DATA:dns.question.type}\] %{PIHOLE_DOMAIN:destination.domain} from %{IPORV6:source.ip}
+
+# =============================================================================
+# ACTION PATTERNS - Reply
+# =============================================================================
+
+# Reply with IP address (domain -> IP)
+PIHOLE_REPLY_IP %{PIHOLE_PREFIX} reply %{PIHOLE_DOMAIN:destination.domain} is %{IPORV6:destination.ip}
+
+# Reply with special value (CNAME, NODATA, NXDOMAIN, "no DS", etc.) - dns.answer
+# is generic enough to also catch "no DS"/"no DS/cut" (DNSSEC), tagged DNSSEC_NO_DS
+# further down; no dedicated "no DS" pattern needed.
+PIHOLE_REPLY_DATA %{PIHOLE_PREFIX} reply %{PIHOLE_DOMAIN:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+
+# Reply truncated (no domain/answer, dnsmasq couldn't fit the reply)
+PIHOLE_REPLY_TRUNCATED %{PIHOLE_PREFIX} reply is truncated
+
+# Reverse reply (IP is destination.ip, domain is destination.domain)
+# Must be matched before PIHOLE_REPLY_DATA, which would otherwise swallow it.
+PIHOLE_REPLY_REVERSE_IP %{PIHOLE_PREFIX} reply %{IPORV6:destination.ip} is %{PIHOLE_DOMAIN_TAIL:destination.domain}
+
+# =============================================================================
+# ACTION PATTERNS - Cached
+# =============================================================================
+
+# Cached with IP address
+PIHOLE_CACHED_IP %{PIHOLE_PREFIX} cached %{PIHOLE_DOMAIN:destination.domain} is %{IPORV6:destination.ip}
+
+# Reverse cached (IP is destination.ip, domain is destination.domain)
+# Must be matched before PIHOLE_CACHED_DATA, which would otherwise swallow it.
+PIHOLE_CACHED_REVERSE_IP %{PIHOLE_PREFIX} cached %{IPORV6:destination.ip} is %{PIHOLE_DOMAIN_TAIL:destination.domain}
+
+# Cached with special value
+PIHOLE_CACHED_DATA %{PIHOLE_PREFIX} cached %{PIHOLE_DOMAIN:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+
+# =============================================================================
+# ACTION PATTERNS - Cached-Stale
+# =============================================================================
+
+# Cached-stale with IP address
+PIHOLE_CACHED_STALE_IP %{PIHOLE_PREFIX} cached-stale %{PIHOLE_DOMAIN:destination.domain} is %{IPORV6:destination.ip}
+
+# Reverse cached-stale (IP is destination.ip, domain is destination.domain)
+# Must be matched before PIHOLE_CACHED_STALE_DATA, which would otherwise swallow it.
+PIHOLE_CACHED_STALE_REVERSE_IP %{PIHOLE_PREFIX} cached-stale %{IPORV6:destination.ip} is %{PIHOLE_DOMAIN_TAIL:destination.domain}
+
+# Cached-stale with special value
+PIHOLE_CACHED_STALE_DATA %{PIHOLE_PREFIX} cached-stale %{PIHOLE_DOMAIN:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+
+# =============================================================================
+# ACTION PATTERNS - Forwarded
+# =============================================================================
+
+# Forwarded queries
+PIHOLE_FORWARDED %{PIHOLE_PREFIX} forwarded %{PIHOLE_DOMAIN:destination.domain} to %{IPORV6:destination.ip}
+
+# =============================================================================
+# ACTION PATTERNS - Special
+# =============================================================================
+
+# Special domain handling
+PIHOLE_SPECIAL %{PIHOLE_PREFIX} special domain %{PIHOLE_DOMAIN:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+
+# Named special-domain variants (same shape as PIHOLE_SPECIAL, different literal prefix)
+PIHOLE_ICLOUD_PRIVATE_RELAY %{PIHOLE_PREFIX} Apple iCloud Private Relay domain %{PIHOLE_DOMAIN:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+PIHOLE_DESIGNATED_RESOLVER %{PIHOLE_PREFIX} Designated Resolver domain %{PIHOLE_DOMAIN:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+
+# Config-related
+PIHOLE_CONFIG_DOMAIN %{PIHOLE_PREFIX} config %{PIHOLE_DOMAIN:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+PIHOLE_CONFIG_IP %{PIHOLE_PREFIX} config %{IPORV6:destination.ip} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+
+# =============================================================================
+# ACTION PATTERNS - Regex (blocking)
+# =============================================================================
+
+# Regex denied
+PIHOLE_REGEX_BLOCKED %{PIHOLE_PREFIX} regex denied %{PIHOLE_DOMAIN:destination.domain} is %{IPORV6:destination.ip}
+
+# Regex denied with special value (NODATA, NXDOMAIN, etc.) - must follow
+# PIHOLE_REGEX_BLOCKED, which would otherwise never fire since GREEDYDATA
+# also matches a plain IP
+PIHOLE_REGEX_BLOCKED_DATA %{PIHOLE_PREFIX} regex denied %{PIHOLE_DOMAIN:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+
+# =============================================================================
+# ACTION PATTERNS - Gravity (blocking)
+# =============================================================================
+
+# Gravity blocked
+PIHOLE_GRAVITY_BLOCKED %{PIHOLE_PREFIX} gravity blocked %{PIHOLE_DOMAIN:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+PIHOLE_GRAVITY %{PIHOLE_PREFIX} gravity %{PIHOLE_DOMAIN:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+
+# =============================================================================
+# ACTION PATTERNS - DNSSEC
+# =============================================================================
+
+# DNSSEC query with type variable
+PIHOLE_DNSSEC_QUERY_TYPE %{PIHOLE_PREFIX} dnssec-query\[%{DATA:dns.question.type}\] %{PIHOLE_DOMAIN:destination.domain} to %{IPORV6:destination.ip}
+
+# DNSSEC query for DS record explicitly
+PIHOLE_DNSSEC_QUERY_DS %{PIHOLE_PREFIX} dnssec-query\[DS\] %{PIHOLE_DOMAIN:destination.domain} to %{IPORV6:destination.ip}
+
+# DNSSEC retry
+PIHOLE_DNSSEC_RETRY %{PIHOLE_PREFIX} dnssec-retry\[%{DATA:dns.question.type}\] %{PIHOLE_DOMAIN:destination.domain} to %{IPORV6:destination.ip}
+
+# =============================================================================
+# ACTION PATTERNS - Validation
+# =============================================================================
+
+# Validation result with variable
+PIHOLE_VALIDATION_VAR %{PIHOLE_PREFIX} validation result is %{PIHOLE_DOMAIN_TAIL:dns.validation_result}
+
+# Validation result explicit values
+PIHOLE_VALIDATION_INSECURE %{PIHOLE_PREFIX} validation result is INSECURE
+PIHOLE_VALIDATION_SECURE %{PIHOLE_PREFIX} validation result is SECURE
+
+# Per-domain validation result (e.g. BOGUS) - distinct message shape from the
+# three above ("validation <domain> is X" vs "validation result is X"). Must
+# be listed after PIHOLE_VALIDATION_VAR/_INSECURE/_SECURE in the match array,
+# since its generic PIHOLE_DOMAIN would otherwise swallow the literal "result"
+# as a domain name.
+PIHOLE_VALIDATION_DOMAIN %{PIHOLE_PREFIX} validation %{PIHOLE_DOMAIN:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.validation_result}
+
+# =============================================================================
+# ACTION PATTERNS - Hostname Resolution
+# =============================================================================
+
+# Pi-hole hostname resolution with IP
+# Uses destination.domain/destination.ip (not host.name/host.ip) - this is dnsmasq
+# resolving its OWN hostname, functionally identical to any other reply. host.name
+# is reserved by ECS for the log-shipping host (set by Filebeat), not the queried name.
+PIHOLE_HOSTNAME_IP %{PIHOLE_PREFIX} Pi-hole hostname %{HOSTNAME:destination.domain} is %{IP:destination.ip}
+
+# Pi-hole hostname resolution with data (also catches NODATA - dns.answer is
+# generic enough, tagged NODATA further down; no dedicated NODATA pattern needed)
+PIHOLE_HOSTNAME_DATA %{PIHOLE_PREFIX} Pi-hole hostname %{HOSTNAME:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+
+# =============================================================================
+# ACTION PATTERNS - Config File
+# =============================================================================
+
+# Config file patterns (file path based)
+PIHOLE_CONFIG_FILE %{PIHOLE_PREFIX} %{PATH:file.path} %{PIHOLE_DOMAIN:destination.domain} is %{IPORV6:destination.ip}
+PIHOLE_CONFIG_FILE_REVERSE %{PIHOLE_PREFIX} %{PATH:file.path} %{IPORV6:destination.ip} is %{PIHOLE_DOMAIN_TAIL:destination.domain}
+PIHOLE_CONFIG_FILE_DATA %{PIHOLE_PREFIX} %{PATH:file.path} %{PIHOLE_DOMAIN:destination.domain} is %{PIHOLE_DOMAIN_TAIL:dns.answer}
+PIHOLE_CONFIG_FILE_LEVEL %{PIHOLE_PREFIX} %{PATH:file.path} %{DATA:log.level} is %{PIHOLE_DOMAIN_TAIL:destination.domain}
+
+# =============================================================================
+# ACTION PATTERNS - Operational / Error
+# =============================================================================
+
+# TCP connection errors logged by dnsmasq itself (not a DNS query/response)
+PIHOLE_TCP_CONNECTION_FAILED %{PIHOLE_PREFIX} TCP connection failed: %{GREEDYDATA:error.message}
+
+# =============================================================================
+# LEGACY PATTERNS
+# =============================================================================
+
+# Legacy hostname pattern
+PIHOLE_LEGACY_HOSTNAME %{PIHOLE_PREFIX} %{DATA:log.level} hostname %{PIHOLE_DOMAIN:destination.domain} is %{IP:host.ip}

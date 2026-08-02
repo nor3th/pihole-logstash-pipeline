@@ -1,0 +1,23 @@
+# Test Logstash Configuration Syntax
+# Usage: docker compose -f tests/docker-compose-test.yml up
+#
+# This runs Logstash in test mode (-t) to validate the production pipeline
+# configuration syntax without starting the full pipeline. Container exits
+# after validation.
+#
+# All necessary volumes are mounted to match production environment.
+
+services:
+  logstash-test:
+    image: docker.elastic.co/logstash/logstash:${LOG_VERSION:-latest}
+    command: logstash -t
+    volumes:
+      - ../logstash.yml:/usr/share/logstash/config/logstash.yml
+      - ../pipeline:/usr/share/logstash/pipeline
+      - ../patterns:/usr/share/logstash/patterns
+      - ../custom_config:/usr/share/logstash/custom_config
+      - ../templates:/usr/share/logstash/templates
+    environment:
+      - LS_JAVA_OPTS=-Xms512m -Xmx512m
+      - xpack.license.self_generated.type=basic
+      - xpack.security.enabled=false

@@ -1,0 +1,24 @@
+services:
+  logstash:
+    image: docker.elastic.co/logstash/logstash:${LOG_VERSION}
+    restart: unless-stopped
+    ports:
+      - "${LOGSTASH_BEATS_PORT:-5044}:5044"
+    environment:
+      - "LS_JAVA_OPTS=${JAVA_OPTS}"
+      - "ELASTICSEARCH_HOSTS=${ELASTICSEARCH_HOSTS:-elasticsearch:9200}"
+      - "LOG_TIMEZONE=${LOG_TIMEZONE:-UTC}"
+      - xpack.license.self_generated.type=basic
+      - xpack.security.enabled=false
+    volumes:
+      - ./logstash.yml:/usr/share/logstash/config/logstash.yml
+      - ./patterns:/usr/share/logstash/patterns
+      - ./pipeline:/usr/share/logstash/pipeline
+      - ./custom_config:/usr/share/logstash/custom_config
+      - ./templates:/usr/share/logstash/templates
+    networks:
+      - pipeline
+
+networks:
+  pipeline:
+    name: "${PIPELINE_NETWORK:-pihole-pipeline}"
